@@ -141,3 +141,38 @@ JUNK
   [ "$status" -eq 0 ]
   [ -z "$output" ]
 }
+@test "rtk-hook.py: auto mode -> no rewrite, a tip; other modes -> rewrite kept whole, no auto-approve" {
+  mkdir -p "$TMP_HOME/bin"
+  cat > "$TMP_HOME/bin/rtk" <<'SH'
+#!/bin/sh
+cat >/dev/null
+echo '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","updatedInput":{"command":"rtk git push"}}}'
+SH
+  chmod +x "$TMP_HOME/bin/rtk"
+  run env PATH="$TMP_HOME/bin:$PATH" python3 "$DOJO_DIR/claude/rtk-hook.py" <<< '{"permission_mode":"auto","tool_input":{"command":"git push"}}'
+  echo "$output" | grep -q 'additionalContext'
+  ! echo "$output" | grep -q 'updatedInput'
+  run env PATH="$TMP_HOME/bin:$PATH" python3 "$DOJO_DIR/claude/rtk-hook.py" <<< '{"permission_mode":"default","tool_input":{"command":"git push","description":"Push","timeout":5}}'
+  [ "$output" = '{"hookSpecificOutput": {"hookEventName": "PreToolUse", "updatedInput": {"command": "rtk git push", "description": "Push", "timeout": 5}}}' ]
+  printf '#!/bin/sh\ncat >/dev/null\n' > "$TMP_HOME/bin/rtk"
+  run env PATH="$TMP_HOME/bin:$PATH" python3 "$DOJO_DIR/claude/rtk-hook.py" <<< '{"permission_mode":"default","tool_input":{"command":"rm x"}}'
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+}
+
+@test "rtk-hook.py --install: RTK's own hook entry swapped for the wrapper, once" {
+  f="$TMP_HOME/settings.json"
+  echo '{"hooks":{"PreToolUse":[{"matcher":"*","hooks":[{"type":"command","command":"other"}]},{"matcher":"Bash","hooks":[{"type":"command","command":"rtk hook claude"}]}]}}' > "$f"
+  run python3 "$DOJO_DIR/claude/rtk-hook.py" --install "$f"
+  [ "$output" = ok ]
+  run python3 "$DOJO_DIR/claude/rtk-hook.py" --install "$f"
+  [ "$output" = "skip (already wrapped)" ]
+  python3 - "$f" <<'PY'
+import json, sys
+p = sys.argv[1]; d = json.load(open(p))
+d["hooks"]["PreToolUse"].append({"matcher": "Bash", "hooks": [{"type": "command", "command": "rtk hook claude"}]})  # rtk init again
+json.dump(d, open(p, "w"))
+PY
+  python3 "$DOJO_DIR/claude/rtk-hook.py" --install "$f"
+  run python3 -c "import json;c=[h['command'] for g in json.load(open('$f'))['hooks']['PreToolUse'] for h in g['hooks']];print(len(c),'rtk hook claude' in c,'other' in c,sum('rtk-hook.py' in x for x in c))"
+  [ "$output" = "2 False True 1" ]
+}
