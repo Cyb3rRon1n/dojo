@@ -374,15 +374,21 @@ for key, value in (("defaultMode", "auto"), ("denyInsteadOfPrompting", True)):
         perms[key] = value
         changed = True
 
+# No wildcard before a git subcommand: "git -C * log *" also matches "git -C x -c core.fsmonitor=CMD log", which
+# runs CMD unreviewed (Claude Code warns about it). No rg either: "rg --pre CMD" runs CMD on every file.
 want_allow = [
-    "Bash(grep *)", "Bash(rg *)", "Bash(ls *)", "Bash(wc *)",
+    "Bash(grep *)", "Bash(ls *)", "Bash(wc *)",
     "Bash(git log *)", "Bash(git diff *)", "Bash(git status *)", "Bash(git show *)",
-    "Bash(git branch *)", "Bash(git -C * log *)", "Bash(git -C * diff *)", "Bash(git -C * status *)",
+    "Bash(git branch *)",
     "Bash(rtk grep *)", "Bash(rtk ls *)", "Bash(rtk git log *)", "Bash(rtk git diff *)",
     "Bash(rtk git status *)", "Bash(rtk git show *)",
     "Bash(python -m pytest *)", "Bash(.venv/bin/python -m pytest *)", "Bash(pytest *)", "Bash(ruff check *)",
 ]
 allow = perms.setdefault("allow", [])
+for rule in ("Bash(rg *)", "Bash(git -C * log *)", "Bash(git -C * diff *)", "Bash(git -C * status *)"):
+    if rule in allow:                      # added by an earlier bootstrap (2026-12-18), too loose
+        allow.remove(rule)
+        changed = True
 for rule in want_allow:
     if rule not in allow:
         allow.append(rule)
