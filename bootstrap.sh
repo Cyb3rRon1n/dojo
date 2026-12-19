@@ -438,7 +438,7 @@ if command -v claude >/dev/null 2>&1; then
   " || warn "plugin install failed"
 
   if command -v rtk >/dev/null 2>&1; then
-    run_step "RTK Claude Code hook" rtk init -g --auto-patch || warn "rtk hook install failed"
+    run_step "RTK Claude Code hook" rtk init -g --hook-only --auto-patch || warn "rtk hook install failed"
     # rtk init (re)adds its own `rtk hook claude` entry every run; swap it for
     # dojo's wrapper, which keeps auto mode from refusing rewritten commands
     # and keeps RTK from approving them unchecked (see claude/rtk-hook.py).

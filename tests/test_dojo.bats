@@ -141,6 +141,7 @@ JUNK
   [ "$status" -eq 0 ]
   [ -z "$output" ]
 }
+
 @test "rtk-hook.py: auto mode -> no rewrite, a tip; other modes -> rewrite kept whole, no auto-approve" {
   mkdir -p "$TMP_HOME/bin"
   cat > "$TMP_HOME/bin/rtk" <<'SH'
