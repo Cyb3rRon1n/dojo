@@ -322,9 +322,18 @@ echo "ok"
 #     output tokens on every command.
 #   * permissions.deny - security-critical read blocks (secrets never enter
 #     context). Noise excludes live in .contextignore, not here.
+#   * permissions.defaultMode auto + denyInsteadOfPrompting - no session or
+#     background helper ever sits waiting on an approval prompt nobody sees
+#     (2026-12-18: three review helpers stalled 30 min on plain grep calls
+#     while the owner was on their phone). A call that would have asked is
+#     refused instead, and the agent works around it.
+#   * permissions.allow - read-only inspection commands (search, git history,
+#     tests, lint) so helpers aren't refused those either. No cat/head/sed/
+#     find: those could read secrets or delete files past the Read deny rules.
 #
 #   Never clobbers a value the user set deliberately: only fills respondTo-
-#   BashCommands if absent, only appends deny rules that aren't already there.
+#   BashCommands, defaultMode and denyInsteadOfPrompting if absent, only
+#   appends deny/allow rules that aren't already there.
 # ---------------------------------------------------------------------------
 if command -v claude >/dev/null 2>&1; then
   step "Claude Code settings patch"
@@ -358,6 +367,25 @@ deny = perms.setdefault("deny", [])
 for rule in want_deny:
     if rule not in deny:
         deny.append(rule)
+        changed = True
+
+for key, value in (("defaultMode", "auto"), ("denyInsteadOfPrompting", True)):
+    if key not in perms:
+        perms[key] = value
+        changed = True
+
+want_allow = [
+    "Bash(grep *)", "Bash(rg *)", "Bash(ls *)", "Bash(wc *)",
+    "Bash(git log *)", "Bash(git diff *)", "Bash(git status *)", "Bash(git show *)",
+    "Bash(git branch *)", "Bash(git -C * log *)", "Bash(git -C * diff *)", "Bash(git -C * status *)",
+    "Bash(rtk grep *)", "Bash(rtk ls *)", "Bash(rtk git log *)", "Bash(rtk git diff *)",
+    "Bash(rtk git status *)", "Bash(rtk git show *)",
+    "Bash(python -m pytest *)", "Bash(.venv/bin/python -m pytest *)", "Bash(pytest *)", "Bash(ruff check *)",
+]
+allow = perms.setdefault("allow", [])
+for rule in want_allow:
+    if rule not in allow:
+        allow.append(rule)
         changed = True
 
 if changed:
