@@ -59,7 +59,7 @@ fi
 # banner, etc.) swallowed unless that step actually fails, in which case the
 # tail of its output prints so you can debug it.
 # ---------------------------------------------------------------------------
-TOTAL_STEPS=26
+TOTAL_STEPS=27
 STEP_N=0
 step() {
   STEP_N=$((STEP_N + 1))
@@ -197,6 +197,19 @@ elif command -v uv >/dev/null 2>&1; then
     || warn "serena install failed"
 else
   skip_step "serena binary" "uv missing"
+fi
+
+# Spec Kit: opt-in spec-driven workflow (/speckit.constitution, .specify,
+# .plan, .tasks, .implement). Just the CLI here — `specify init` is a
+# per-project, per-agent choice (creates .specify/ + slash-command files in
+# whatever repo you run it in), so bootstrap never runs it for you. See
+# README for the per-project command.
+if command -v specify >/dev/null 2>&1; then
+  skip_step "specify-cli binary"
+elif command -v uv >/dev/null 2>&1; then
+  run_step "specify-cli binary" uv tool install specify-cli || warn "specify-cli install failed"
+else
+  skip_step "specify-cli binary" "uv missing"
 fi
 
 step "dojo command (update/status/install/doctor)"
@@ -439,10 +452,14 @@ if command -v claude >/dev/null 2>&1; then
   else
     skip_step "Serena MCP for Claude Code" "(already registered)"
   fi
-  run_step "MCP servers for Claude Code (github, context7)" bash -c '
+  run_step "MCP servers for Claude Code (github, context7, playwright)" bash -c '
     claude mcp remove github -s user >/dev/null 2>&1
     claude mcp add --scope user --transport http github   https://api.githubcopilot.com/mcp/ --header "Authorization: Bearer \${GITHUB_PERSONAL_ACCESS_TOKEN}" >/dev/null
     claude mcp get context7 >/dev/null 2>&1 || claude mcp add --scope user --transport http context7 https://mcp.context7.com/mcp/     >/dev/null
+    # Local stdio server (browser automation via Playwright'"'"'s accessibility
+    # tree) - no auth, just needs the Node.js dojo already requires for the
+    # other CLIs. npx fetches/caches the package itself; nothing to install.
+    claude mcp get playwright >/dev/null 2>&1 || claude mcp add --scope user playwright -- npx @playwright/mcp@latest >/dev/null
   ' || warn "mcp server registration failed"
 else
   skip_step "Claude Code plugin marketplaces" "claude missing"
@@ -450,7 +467,7 @@ else
   skip_step "RTK Claude Code hook" "claude missing"
   skip_step "graphify for Claude Code" "claude missing"
   skip_step "Serena MCP for Claude Code" "claude missing"
-  skip_step "MCP servers for Claude Code (github, context7)" "claude missing"
+  skip_step "MCP servers for Claude Code (github, context7, playwright)" "claude missing"
 fi
 
 # ---------------------------------------------------------------------------
@@ -612,6 +629,7 @@ echo "  plugins (opencode):   $(command -v opencode >/dev/null && echo installed
 echo "  plugins (claude):     $(command -v claude >/dev/null && claude plugin list 2>/dev/null | grep -ciE 'ponytail|token-optimizer|superpowers|code-review|pr-review-toolkit' || echo 0) of 5"
 echo "  task-observer:        $([ -e "$CLAUDE_HOME/skills/task-observer/SKILL.md" ] && echo installed || echo MISSING)"
 echo "  serena (MCP):         $(command -v serena >/dev/null && echo installed || echo MISSING)"
+echo "  specify-cli:          $(command -v specify >/dev/null && echo installed || echo MISSING)"
 echo "  copilot:              $(command -v copilot >/dev/null && echo installed || echo MISSING)"
 echo "  codex:                $(command -v codex >/dev/null && echo installed || echo MISSING)"
 echo "  aider:                $(command -v aider >/dev/null && echo installed || echo MISSING)"

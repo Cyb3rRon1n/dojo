@@ -136,6 +136,24 @@ dojo also ships two of its own, symlinked into `~/.claude/` by bootstrap:
 | `dojo-audit` skill (`/dojo-audit`) | Token/perf diagnostics of this whole stack — runs the token-optimizer, RTK and graphify readouts, summarises context overhead / cost-per-session / quality trends, and hands back a ranked list of fixes. Diagnosis only; changes land as a dojo PR |
 | `researcher` agent | Sonnet, read-only (web + docs). Target for the "heavy web research → subagent" rule in `claude/CLAUDE.md`: it synthesises and keeps raw pages out of the parent context, instead of research fanning out on Opus |
 
+### Spec Kit (opt-in, per project)
+
+[Spec Kit](https://github.com/github/spec-kit) is GitHub's spec-driven
+workflow — `/speckit.constitution` → `.specify` → `.plan` → `.tasks` →
+`.implement` slash commands. Agent-agnostic (works with 30+ tools), so unlike
+everything else on this page it isn't a Claude Code-specific addition — dojo
+just installs the CLI globally via `uv tool install specify-cli` (same `uv`
+Serena already needs).
+
+Bootstrap does **not** run `specify init` for you: it writes `.specify/` +
+slash-command files into whatever directory you run it in, which isn't
+something to do silently to every cloned repo. Opt in per project:
+
+```bash
+cd your-project
+specify init --here --integration claude   # or --integration opencode, etc.
+```
+
 ### settings.json + ponytail
 
 bootstrap patches `~/.claude/settings.json` (never clobbering values you set):
@@ -160,6 +178,7 @@ Wired into both Claude Code (`claude mcp add --scope user`) and opencode
 | [Serena](https://github.com/oraios/serena) | Symbol-level semantic code tools (find/rename/references via LSP, 40+ languages) — big token saver on large repos. Installed via uv; opencode uses it with `--context ide` | none (local) |
 | [GitHub](https://github.com/github/github-mcp-server) (remote) | Official Issues/PRs/Actions/repos tooling, zero local deps | PAT header (`GITHUB_PERSONAL_ACCESS_TOKEN`, from `gh auth token`) — its OAuth server doesn't support dynamic client registration, so `/mcp`'s interactive login doesn't work here |
 | [Context7](https://github.com/upstash/context7) (remote) | Fresh version-specific library docs on demand | none |
+| [Playwright MCP](https://github.com/microsoft/playwright-mcp) (local, Microsoft) | Browser automation via Playwright's accessibility tree (click, fill, navigate, snapshot) — no vision model needed | none (local, needs the Node.js dojo already requires) |
 
 MCP servers add tool definitions to context — that's the point, but if you
 run lean sessions, disable what you don't use per project
