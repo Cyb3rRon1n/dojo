@@ -59,7 +59,7 @@ fi
 # banner, etc.) swallowed unless that step actually fails, in which case the
 # tail of its output prints so you can debug it.
 # ---------------------------------------------------------------------------
-TOTAL_STEPS=26
+TOTAL_STEPS=27
 STEP_N=0
 step() {
   STEP_N=$((STEP_N + 1))
@@ -438,9 +438,15 @@ if command -v claude >/dev/null 2>&1; then
   " || warn "plugin install failed"
 
   if command -v rtk >/dev/null 2>&1; then
-    run_step "RTK Claude Code hook" rtk init -g --auto-patch || warn "rtk hook install failed"
+    run_step "RTK Claude Code hook" rtk init -g --hook-only --auto-patch || warn "rtk hook install failed"
+    # rtk init (re)adds its own `rtk hook claude` entry every run; swap it for
+    # dojo's wrapper, which keeps auto mode from refusing rewritten commands
+    # and keeps RTK from approving them unchecked (see claude/rtk-hook.py).
+    step "RTK hook wrapper"
+    python3 "$DOJO_DIR/claude/rtk-hook.py" --install "$CLAUDE_HOME/settings.json" || warn "rtk hook wrapper failed"
   else
     skip_step "RTK Claude Code hook" "rtk missing"
+    skip_step "RTK hook wrapper" "rtk missing"
   fi
 
   if command -v graphify >/dev/null 2>&1; then

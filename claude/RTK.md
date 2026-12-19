@@ -6,3 +6,7 @@ normally, and batch related commands into one call to avoid extra turns.
 Truncated results state their recovery path in their own output. Re-run a
 command as `rtk proxy <cmd>` only when its result is unusable: empty when
 output was clearly expected, contradicting its exit code, or garbled.
+
+In auto mode the hook does not rewrite commands (auto mode would refuse the
+rewritten form), so write the rtk form yourself: `rtk git status`,
+`rtk grep …`, `rtk read <file>`. A tip after a command names its rtk form.
